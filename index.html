@@ -1,0 +1,97 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Rahofa</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&family=Cairo:wght@600&family=Quicksand:wght@600;700&display=swap">
+<style>
+:root{--bg:#000;--love:#ff2d62;--name:#fff;color-scheme:dark}
+html,body{height:100%}
+body{margin:0;background:var(--bg);overflow:hidden;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-sizing:border-box}
+canvas{display:block;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
+canvas:focus-visible{outline:1px solid var(--love);outline-offset:-4px}
+#start{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font:700 24px Quicksand,sans-serif;letter-spacing:.08em;color:var(--name);background:var(--love);border:0;border-radius:999px;padding:14px 48px;cursor:pointer;box-shadow:0 0 32px var(--love)}
+#start:focus-visible{outline:2px solid var(--name);outline-offset:4px}
+</style>
+<canvas id="c" tabindex="0" role="button" aria-label="I Love You, Rahofa. Press to play again"></canvas>
+<button id="start" type="button">Start</button>
+<script>
+(function(){
+var WORD="I Love You", NAME="Rahofa", SPEED=170; /* letters per second */
+var c=document.getElementById('c'), g=c.getContext('2d');
+var css=getComputedStyle(document.documentElement);
+var LOVE=css.getPropertyValue('--love').trim(), WHITE=css.getPropertyValue('--name').trim();
+var MSG=["إنتي أحلى حاجة","حصلت في حياتي ❤"]; /* الرسالة اللي تحت الاسم */
+var nameY,msgY,msgFs;
+var calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var W,H,cx,cy,s,fs,words=[],nameSize,start=null,doneAt=null;
+
+function layout(){
+  var r=c.getBoundingClientRect(), d=window.devicePixelRatio||1;
+  W=r.width;H=r.height;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);
+  s=Math.min(W/36,H/33,22);
+  cx=W/2;cy=H/2-2.5*s;
+  fs=Math.max(7,s*0.82);
+  g.font='700 '+fs+'px Quicksand, sans-serif';
+  var ww=g.measureText(WORD).width, hh=fs*1.02;
+  g.font='100px "Pacifico", cursive';
+  nameSize=100*(s*12)/g.measureText(NAME).width;
+  msgFs=Math.max(13,s*1.3);
+  nameY=cy-0.3*s;msgY=nameY+nameSize*0.7+msgFs*0.6;
+  var top=nameY-nameSize*0.75, bottom=msgY+msgFs*2.3;
+  var hole={x:cx,y:(top+bottom)/2,w:s*16,h:bottom-top};
+  words=[];
+  function hit(a,b){return Math.abs(a.x-b.x)<(a.w+b.w)/2 && Math.abs(a.y-b.y)<(a.h+b.h)/2;}
+  [1,0.86,0.72,0.58,0.44].forEach(function(k){
+    for(var i=0;i<900;i++){
+      var t=i/900*Math.PI*2;
+      var x=16*Math.pow(Math.sin(t),3);
+      var y=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);
+      var b={x:cx+x*s*k,y:cy-y*s*k+(1-k)*s*1.5,w:ww+fs*0.25,h:hh};
+      if(hit(b,hole)||words.some(function(o){return hit(b,o);}))continue;
+      words.push(b);
+    }
+  });
+}
+
+function draw(now){
+  if(start===null)start=now;
+  var n=Math.floor((now-start)/1000*SPEED), total=words.length*WORD.length;
+  if(n>=total&&doneAt===null)doneAt=now;
+  var age=doneAt===null?0:(now-doneAt)/1000;
+  var beat=1;
+  if(doneAt!==null&&!calm){var p=age%1.3;beat=1+0.035*(Math.exp(-Math.pow((p-0.15)/0.07,2))+0.7*Math.exp(-Math.pow((p-0.42)/0.07,2)));}
+  g.clearRect(0,0,W,H);
+  g.save();g.translate(cx,cy+2*s);g.scale(beat,beat);g.translate(-cx,-cy-2*s);
+  g.font='700 '+fs+'px Quicksand, sans-serif';g.textBaseline='middle';g.textAlign='left';g.fillStyle=LOVE;
+  var full=g.measureText(WORD).width;
+  for(var i=0;i<words.length;i++){
+    var left=n-i*WORD.length;if(left<=0)break;
+    g.fillText(WORD.slice(0,left),words[i].x-full/2,words[i].y);
+  }
+  if(doneAt!==null){
+    g.globalAlpha=Math.min(1,age/1.2);
+    g.font=nameSize+'px "Pacifico", cursive';g.textAlign='center';
+    g.fillStyle=WHITE;g.shadowColor=LOVE;g.shadowBlur=24;
+    g.fillText(NAME,cx,nameY);
+    g.globalAlpha=Math.max(0,Math.min(1,(age-0.9)/1.2));
+    g.font='600 '+msgFs+'px Cairo, sans-serif';g.direction='rtl';g.shadowBlur=8;
+    MSG.forEach(function(line,i){g.fillText(line,cx,msgY+i*msgFs*1.55);});
+    g.direction='ltr';
+  }
+  g.restore();
+  requestAnimationFrame(draw);
+}
+
+var started=false, btn=document.getElementById('start');
+function replay(){if(!started)return;start=null;doneAt=null;}
+btn.addEventListener('click',function(){btn.hidden=true;started=true;start=null;doneAt=null;c.focus({preventScroll:true});requestAnimationFrame(draw);});
+c.addEventListener('click',replay);
+c.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();replay();}});
+addEventListener('resize',layout);
+
+var fonts=document.fonts?Promise.all([document.fonts.load('700 20px Quicksand'),document.fonts.load('40px "Pacifico"'),document.fonts.load('600 16px Cairo','حب')]):Promise.resolve();
+var wait=new Promise(function(r){setTimeout(r,2500);});
+Promise.race([fonts,wait]).catch(function(){}).then(function(){
+  layout();
+  if(document.fonts)document.fonts.ready.then(layout);
+});
+})();
+</script>
